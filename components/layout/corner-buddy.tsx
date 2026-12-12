@@ -41,13 +41,13 @@ export function poseForPath(pathname: string): PoseName {
 }
 
 /**
- * The character in the corner of every page.
- * It peeks up from the bottom-right edge, ducks while you scroll and pops
- * back up when you stop. It wears the mood of the page, and on the home page
- * the mood of the chapter in view. Decorative and click-through; with
- * reduced motion it simply stays up and changes mood. On phones it stays
- * out of the home hero (it would sit on the buttons), and its speech bubble
- * only pops up for a moment (globals.css).
+ * The character in the corner of every page. It wears the mood of the page,
+ * and on the home page the mood of the chapter in view. Decorative and
+ * click-through; with reduced motion it simply stays up and changes mood.
+ * From md it peeks up from the bottom-right edge, ducks while you scroll and
+ * pops back up when you stop. On phones it is a badge beside the pill nav
+ * that always stays put, and its speech bubble only pops up for a moment
+ * (globals.css).
  */
 export function CornerBuddy() {
   const pathname = usePathname() ?? "/";
@@ -88,10 +88,9 @@ export function CornerBuddy() {
   // A chapter seen on another page never leaks onto this one.
   const name = chapter?.path === pathname ? chapter.name : poseForPath(pathname);
   const pose: Pose = POSES[name];
-  const away = pathname === "/" && name === "Intro";
 
   return (
-    <div aria-hidden="true" data-buddy={name} className={`buddy ${ducking ? "is-ducking" : ""} ${away ? "is-away" : ""}`}>
+    <div aria-hidden="true" data-buddy={name} className={`buddy ${ducking ? "is-ducking" : ""}`}>
       <p key={name} className="buddy-say">
         {pose.say}
       </p>

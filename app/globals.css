@@ -574,8 +574,7 @@
   .t-pose-in {
     animation: t-pose-in 450ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
-  .buddy,
-  .buddy-frame svg {
+  .buddy {
     transition: translate 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .buddy.is-ducking {
@@ -597,9 +596,8 @@
   }
 }
 
-/* Phones: the screen is too narrow for the character to sit beside the text, so it keeps out of the
-   way. It stays down through the home hero (the buttons are there), and the bubble, which would cover
-   a line of text, pops up with each new mood and then goes. After the motion block so it wins. */
+/* Phones: the character is a badge beside the pill nav and stays put. Its bubble, which would cover a
+   line of text, pops up with each new mood and then goes. After the motion block so it wins. */
 @media (max-width: 47.99rem) {
   /* A round badge in line with the pill nav (same height, same bottom, same look), the character's head
      and shoulders framed inside it. Peeking up from the screen edge broke with Safari 26's floating
@@ -621,16 +619,9 @@
     width: 125%;
     margin: -10% 0 0 -12.5%;
   }
-  /* Changing pose, the character ducks inside its badge rather than the badge dropping away. */
+  /* The badge stays put: no ducking while you scroll, no hiding in the home hero. */
   .buddy.is-ducking {
     translate: none;
-  }
-  .buddy.is-ducking .buddy-frame svg {
-    translate: 0 70%;
-  }
-  .buddy.is-away {
-    /* its own height and a little more (the bubble sits above it): fully out of sight */
-    translate: 0 calc(100% + 3rem);
   }
   .buddy-say {
     animation: buddy-say-brief 3s both;
