@@ -1,7 +1,12 @@
 /** sessionStorage key: the opening loader has played in this tab. */
 export const OPENED_KEY = "opened";
-/** Fired on window once the opening loader has lifted; the home intro waits for it. */
+/** Fired on window once the opening loader has lifted. */
 export const OPENED_EVENT = "opener:done";
+/**
+ * Fired on window as the opening loader starts to lift, while it still covers
+ * the page; the home intro sets up its entrance then.
+ */
+export const LIFTING_EVENT = "opener:lifting";
 
 /**
  * Runs in <head> before first paint. Marks <html> with `js`, so intro

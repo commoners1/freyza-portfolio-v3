@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Car } from "@/components/art/car";
 import { WAVE_D } from "@/components/layout/tone";
-import { OPENED_EVENT, OPENED_KEY } from "@/lib/theme/script";
+import { LIFTING_EVENT, OPENED_EVENT, OPENED_KEY } from "@/lib/theme/script";
 
 const MIN_MS = 900;
 const MAX_MS = 2200;
@@ -57,6 +57,7 @@ export function Opener() {
     if (since > LATE_MS) {
       // A slow start: the visitor has waited enough. Step aside without the show.
       markOpened();
+      window.dispatchEvent(new Event(LIFTING_EVENT));
       html.classList.remove("is-opening");
       window.dispatchEvent(new Event(OPENED_EVENT));
       return;
@@ -74,6 +75,7 @@ export function Opener() {
       done = true;
       root.classList.add("is-leaving");
       markOpened();
+      window.dispatchEvent(new Event(LIFTING_EVENT));
       window.setTimeout(() => {
         html.classList.remove("is-opening");
         window.dispatchEvent(new Event(OPENED_EVENT));

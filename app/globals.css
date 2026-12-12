@@ -408,7 +408,9 @@
   /* If script is slow, show the hero anyway, at the loader's cap (CAP_MS in opener.tsx). One delay for
      every page, so lifting the loader never shifts it; home-motion.tsx then skips the entrance. On a slow
      connection (is-lite, head script) the hero never waits at all. */
-  .js:not(.is-lite) [data-intro] {
+  /* While the opening loader covers the page the hero is drawn beneath it, not hidden, so the browser
+     counts it as painted at once (LCP); the entrance is set up as the loader lifts. */
+  .js:not(.is-lite):not(.is-opening) [data-intro] {
     visibility: hidden;
     animation: intro-fallback 0s 3.2s forwards;
   }

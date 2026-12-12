@@ -1,7 +1,7 @@
 "use client";
 
 import { MOTION_OK, ScrollTrigger, SplitText, gsap, useGSAP, whenIdle } from "@/components/motion/gsap";
-import { OPENED_EVENT } from "@/lib/theme/script";
+import { LIFTING_EVENT } from "@/lib/theme/script";
 
 /**
  * Page-level motion for the home page, driven by data attributes so the
@@ -13,14 +13,20 @@ import { OPENED_EVENT } from "@/lib/theme/script";
  * The hero intro runs at once (or as the opening loader lifts); the scroll reveals (all below the fold) are
  * set up when the browser is idle, to keep hydration short.
  */
+/** The loader slides up over 750ms and uncovers the hero, at the top, last: start rising just before. */
+const LIFT_LEAD_S = 0.6;
+
 export function HomeMotion() {
   useGSAP(() => {
     const mm = gsap.matchMedia();
-    const intro = () => mm.add(MOTION_OK, () => {
+    // `lead` (seconds) delays the entrance; `underLoader`: the loader still covers the hero, which is
+    // drawn beneath it (so the browser counts it as painted at once, for LCP) rather than hidden.
+    const intro = (lead = 0, underLoader = false) => mm.add(MOTION_OK, () => {
       const q = <T extends Element>(s: string) => gsap.utils.toArray<T>(s);
       // On a slow start the CSS fallback has already shown the hero; replaying the entrance now
       // would make it blink out and back in. Leave it as it is.
-      const alreadyShown = q<HTMLElement>("[data-intro]").some((el) => getComputedStyle(el).visibility === "visible");
+      const alreadyShown =
+        !underLoader && q<HTMLElement>("[data-intro]").some((el) => getComputedStyle(el).visibility === "visible");
       gsap.set("[data-intro]", { visibility: "visible" });
       if (alreadyShown) return;
 
@@ -42,26 +48,29 @@ export function HomeMotion() {
           mask: "chars",
           aria: "hidden",
           autoSplit: true,
-          onSplit: (s) => gsap.from(s.chars, { yPercent: 115, rotate: 6, duration: 1.15, ease: "expo.out", stagger: 0.06, delay: 0.1 }),
+          onSplit: (s) => gsap.from(s.chars, { yPercent: 115, rotate: 6, duration: 1.15, ease: "expo.out", stagger: 0.06, delay: lead + 0.1 }),
         });
       }
-      gsap.from('[data-intro="rise"]', { y: 40, opacity: 0, duration: 1, ease: "expo.out", stagger: 0.1, delay: 0.45 });
-      gsap.from('[data-intro="card"]', { clipPath: "inset(100% 0 0 0 round 28px)", duration: 1.2, ease: "expo.inOut", delay: 0.3 });
-      gsap.from('[data-intro="pop"]', { scale: 0, rotate: -90, duration: 1, ease: "back.out(2)", stagger: 0.2, delay: 1 });
+      gsap.from('[data-intro="rise"]', { y: 40, opacity: 0, duration: 1, ease: "expo.out", stagger: 0.1, delay: lead + 0.45 });
+      gsap.from('[data-intro="card"]', { clipPath: "inset(100% 0 0 0 round 28px)", duration: 1.2, ease: "expo.inOut", delay: lead + 0.3 });
+      gsap.from('[data-intro="pop"]', { scale: 0, rotate: -90, duration: 1, ease: "back.out(2)", stagger: 0.2, delay: lead + 1 });
 
       for (const el of q<HTMLElement>("[data-scramble]")) {
         gsap.to(el, {
           duration: 1.8,
-          delay: 0.4,
+          delay: lead + 0.4,
           scrambleText: { text: el.textContent ?? "", chars: "01/<>{}_#", speed: 0.5, revealDelay: 0.4 },
         });
       }
       // Reverting restores the split letters; take the spoken copy away with them.
       return () => spoken.forEach((w) => w.remove());
     });
-    // On the first page of a visit the opening loader covers the hero: start once it lifts.
-    const waiting = document.documentElement.classList.contains("is-opening");
-    if (waiting) window.addEventListener(OPENED_EVENT, intro, { once: true });
+    // On the first page of a visit the opening loader covers the hero. Set the entrance up as it starts
+    // to lift (still covering everything) and play it as the hero comes into view, at the end of the lift.
+    const waiting =
+      document.documentElement.classList.contains("is-opening") && !document.querySelector(".opener.is-leaving");
+    const onLift = () => intro(LIFT_LEAD_S, true);
+    if (waiting) window.addEventListener(LIFTING_EVENT, onLift, { once: true });
     else intro();
 
     let later: ReturnType<typeof gsap.matchMedia> | undefined;
@@ -102,7 +111,7 @@ export function HomeMotion() {
     // Display fonts change line breaks; re-measure once they are in.
     void document.fonts?.ready.then(() => ScrollTrigger.refresh());
     return () => {
-      window.removeEventListener(OPENED_EVENT, intro);
+      window.removeEventListener(LIFTING_EVENT, onLift);
       cancel();
       later?.revert();
       mm.revert();
