@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Car } from "@/components/art/car";
 import { WAVE_D } from "@/components/layout/tone";
+import { followViewport } from "@/components/layout/viewport-frame";
 import { LIFTING_EVENT, OPENED_EVENT, OPENED_KEY } from "@/lib/theme/script";
 
 const MIN_MS = 900;
@@ -38,6 +39,7 @@ function pageReady(max: number): Promise<void> {
  * script stalls.
  */
 export function Opener() {
+  const frameRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
 
@@ -62,6 +64,10 @@ export function Opener() {
       window.dispatchEvent(new Event(OPENED_EVENT));
       return;
     }
+
+    // Keep the loader over the viewport (and under iOS Safari's toolbar) until it has gone.
+    const unfollow = followViewport(frameRef.current);
+    window.addEventListener(OPENED_EVENT, unfollow, { once: true });
 
     const start = performance.now();
     let ready = false;
@@ -99,32 +105,38 @@ export function Opener() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      unfollow();
+      window.removeEventListener(OPENED_EVENT, unfollow);
+    };
   }, []);
 
   return (
-    <div ref={rootRef} aria-hidden="true" className="opener" data-theme="dark">
-      <div className="container-page flex h-full flex-col justify-end pb-[clamp(3rem,10vh,6rem)]">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">Observe. Connect. Create.</p>
-        <div className="opener-road">
-          <div className="opener-car-track">
-            <div className="opener-car">
-              <Car className="block w-full" />
+    <div ref={frameRef} aria-hidden="true" className="opener-frame">
+      <div ref={rootRef} className="opener" data-theme="dark">
+        <div className="container-page flex h-full flex-col justify-end pb-[clamp(3rem,10vh,6rem)]">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">Observe. Connect. Create.</p>
+          <div className="opener-road">
+            <div className="opener-car-track">
+              <div className="opener-car">
+                <Car className="block w-full" />
+              </div>
             </div>
+            <div className="opener-line" />
           </div>
-          <div className="opener-line" />
+          <p className="display mt-6 text-[clamp(5rem,18vw,15rem)] tabular-nums">
+            {/* Fixed width: the digits change, the % stays put (no layout shift). */}
+            <span ref={countRef} className="inline-block w-[1.62em] text-right">
+              000
+            </span>
+            <span className="text-lime">%</span>
+          </p>
         </div>
-        <p className="display mt-6 text-[clamp(5rem,18vw,15rem)] tabular-nums">
-          {/* Fixed width: the digits change, the % stays put (no layout shift). */}
-          <span ref={countRef} className="inline-block w-[1.62em] text-right">
-            000
-          </span>
-          <span className="text-lime">%</span>
-        </p>
+        <svg className="opener-wave" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
+          <path d={WAVE_D} />
+        </svg>
       </div>
-      <svg className="opener-wave" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
-        <path d={WAVE_D} />
-      </svg>
     </div>
   );
 }

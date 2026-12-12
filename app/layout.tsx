@@ -30,9 +30,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: tokens.dark.background,
-  // Draw edge to edge, so iOS 26 Safari lets the loader and page curtain run
-  // under its floating toolbar. Fixed UI and page padding respect the safe areas.
-  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

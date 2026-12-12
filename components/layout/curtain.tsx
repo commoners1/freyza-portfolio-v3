@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { WAVE_D } from "@/components/layout/tone";
+import { followViewport, placeOverViewport } from "@/components/layout/viewport-frame";
 import { nav } from "@/lib/site";
 
 type Phase = "idle" | "covering" | "covered" | "revealing";
@@ -13,7 +14,6 @@ const REVEAL_MS = 380;
 const HOLD_MS = 120;
 /** If the next page never arrives, lift the curtain anyway. */
 const STUCK_MS = 4000;
-
 /** The word on the curtain: where you are going. */
 export function curtainLabel(pathname: string): string {
   const section = `/${pathname.split("/")[1] ?? ""}`;
@@ -48,6 +48,7 @@ export function Curtain() {
   const pending = useRef<string | null>(null);
   const coveredAt = useRef(0);
   const timers = useRef<number[]>([]);
+  const frameRef = useRef<HTMLDivElement>(null);
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
 
@@ -61,6 +62,7 @@ export function Curtain() {
       event.preventDefault();
       const href = url.pathname + url.search + url.hash;
       pending.current = url.pathname;
+      placeOverViewport(frameRef.current);
       setLabel(curtainLabel(url.pathname));
       setPhase("covering");
       later(() => {
@@ -84,8 +86,13 @@ export function Curtain() {
     };
   }, [router]);
 
+  // While it runs, keep the frame over the viewport: the new page scrolls to the top.
+  const active = phase !== "idle";
+  useEffect(() => (active ? followViewport(frameRef.current) : undefined), [active]);
+
   // The new page has rendered behind the curtain: lift it.
   useLayoutEffect(() => {
+    placeOverViewport(frameRef.current);
     if (!pending.current || pending.current !== pathname) return;
     pending.current = null;
     // Let the new page paint and the label read, then lift.
@@ -96,17 +103,19 @@ export function Curtain() {
   }, [pathname]);
 
   return (
-    <div aria-hidden="true" className="curtain" data-phase={phase} data-theme="dark">
-      <svg className="curtain-wave curtain-wave-top" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
-        <path d={WAVE_D} />
-      </svg>
-      <p className="display curtain-label">
-        {label}
-        <span className="text-lime">.</span>
-      </p>
-      <svg className="curtain-wave curtain-wave-bottom" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
-        <path d={WAVE_D} />
-      </svg>
+    <div ref={frameRef} aria-hidden="true" className="curtain-frame" data-active={active || undefined}>
+      <div className="curtain" data-phase={phase} data-theme="dark">
+        <svg className="curtain-wave curtain-wave-top" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
+          <path d={WAVE_D} />
+        </svg>
+        <p className="display curtain-label">
+          {label}
+          <span className="text-lime">.</span>
+        </p>
+        <svg className="curtain-wave curtain-wave-bottom" viewBox="0 0 1440 40" preserveAspectRatio="none" focusable="false">
+          <path d={WAVE_D} />
+        </svg>
+      </div>
     </div>
   );
 }
