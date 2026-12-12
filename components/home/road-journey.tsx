@@ -5,9 +5,15 @@ import { Car } from "@/components/art/car";
 import { MOTION_OK, gsap, realignToHash, useGSAP, whenIdle } from "@/components/motion/gsap";
 import type { Milestone } from "@/content/experience";
 
+/** Phones: below Tailwind's md breakpoint, where the road plays unpinned. */
+const PHONE = "(max-width: 47.99rem)";
+
 /**
  * The journey: the section pins and your scroll drives the car across
- * the screen, past a signpost per role, while the road slides under it. Without script or with reduced motion it is a plain
+ * the screen, past a signpost per role, while the road slides under it. On
+ * phones it plays as the section scrolls past, unpinned: iOS Safari tints its
+ * toolbar from pinned (fixed) layers at the screen's edge and keeps the
+ * colour. Without script or with reduced motion it is a plain
  * horizontally scrollable strip (keyboard-focusable), and the signs are an
  * ordered list either way.
  */
@@ -18,7 +24,9 @@ export function RoadJourney({ milestones, label, children }: { milestones: Miles
     () => {
       // The road is below the fold: pin it once the browser is idle.
       const mm = gsap.matchMedia();
-      const cancel = whenIdle(() => mm.add(MOTION_OK, () => {
+      const cancel = whenIdle(() => mm.add({ ok: MOTION_OK, phone: PHONE }, (context) => {
+        if (!context.conditions?.ok) return;
+        const phone = Boolean(context.conditions.phone);
         const pin = sectionRef.current!;
         const world = pin.querySelector<HTMLElement>(".road-world")!;
         const track = pin.querySelector<HTMLElement>(".road-track")!;
@@ -41,9 +49,7 @@ export function RoadJourney({ milestones, label, children }: { milestones: Miles
           defaults: { ease: "none" },
           scrollTrigger: {
             trigger: pin,
-            pin: true,
-            start: "top top",
-            end: () => `+=${distance()}`,
+            ...(phone ? { start: "top 85%", end: "bottom 15%" } : { pin: true, start: "top top", end: () => `+=${distance()}` }),
             scrub: 0.8,
             invalidateOnRefresh: true,
             onUpdate(self) {

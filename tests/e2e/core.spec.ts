@@ -214,8 +214,8 @@ test("constellation responds to keyboard and touch", async ({ page, isMobile }) 
 test("a shared #anchor link still lands on its section once the road has pinned", async ({ page }) => {
   for (const id of ["work", "curiosity", "contact"]) {
     await page.goto(`/#${id}`);
-    // Wait for the road's pin (set up when the browser is idle), then let the page settle.
-    await page.waitForFunction(() => document.querySelector(".pin-spacer"), null, { timeout: 15_000 });
+    // Wait for the road (set up when the browser is idle; pinned from md), then let the page settle.
+    await page.waitForFunction(() => document.querySelector(".road-world.is-pinned"), null, { timeout: 15_000 });
     await page.waitForTimeout(400);
     const top = await page.evaluate((i) => document.getElementById(i)!.getBoundingClientRect().top, id);
     expect(Math.abs(top), id).toBeLessThan(200);
@@ -289,6 +289,31 @@ test("with motion: intro plays, the thread draws and the road pins", async ({ pa
   // Scroll by script: mobile WebKit has no mouse wheel.
   await page.evaluate(() => window.scrollBy(0, 1200));
   await expect(page.locator(".road-track").first()).toHaveAttribute("style", /translate/);
+});
+
+test("phones: nothing pinned or sticky touches the bottom edge, so iOS Safari never tints its toolbar", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phones only");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector(".road-world.is-pinned"), null, { timeout: 15_000 });
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 300) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    await page.waitForTimeout(60);
+    const atEdge = await page.evaluate(() => {
+      const x = innerWidth / 2;
+      const edge = innerHeight - 4;
+      return [...document.querySelectorAll("body *")]
+        .filter((el) => {
+          const cs = getComputedStyle(el);
+          if ((cs.position !== "fixed" && cs.position !== "sticky") || cs.display === "none" || cs.visibility === "hidden") return false;
+          const r = el.getBoundingClientRect();
+          return r.left <= x && r.right >= x && r.top <= edge && r.bottom >= edge;
+        })
+        .map((el) => el.className.toString());
+    });
+    expect(atEdge, `at ${y}px`).toEqual([]);
+  }
 });
 
 test("reduced motion: no loops, nothing hidden, nothing pinned", async ({ page }) => {
