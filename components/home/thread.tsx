@@ -7,6 +7,28 @@ import { type Pt, type Seg, walk } from "@/components/home/thread-path";
 const NS = "http://www.w3.org/2000/svg";
 
 /**
+ * Layout box of `el` inside `root` (its offset parent chain), ignoring transforms: the name may still be
+ * rising in when the thread is built, and its on-screen box would put the whole path too low.
+ */
+function layoutBox(el: HTMLElement, root: HTMLElement): { l: number; t: number; w: number; h: number } {
+  let l = 0;
+  let t = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== root) {
+    l += cur.offsetLeft;
+    t += cur.offsetTop;
+    cur = cur.offsetParent as HTMLElement | null;
+  }
+  if (cur !== root) {
+    // Not laid out inside root (should not happen): fall back to what is on screen.
+    const b = el.getBoundingClientRect();
+    const r = root.getBoundingClientRect();
+    return { l: b.left - r.left, t: b.top - r.top, w: b.width, h: b.height };
+  }
+  return { l, t, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+/**
  * Left and width of one letter of `front`, in px from its left edge, ignoring transforms: once the intro
  * has split the name, each letter is its own (animated, maybe rotated) element, so its layout box is used;
  * unsplit, the text itself is measured.
@@ -80,7 +102,7 @@ export function Thread() {
 
     const build = () => {
       const box = root.getBoundingClientRect();
-      const hero = root.querySelector("[data-thread-hero]");
+      const hero = root.querySelector<HTMLElement>("[data-thread-hero]");
       const nodeEls = [...root.querySelectorAll("[data-thread-node]")];
       if (!hero || nodeEls.length === 0) return;
       maskFront(root);
@@ -90,8 +112,7 @@ export function Thread() {
       svg.style.width = `${W}px`;
       svg.style.height = `${H}px`;
 
-      const b = hero.getBoundingClientRect();
-      const r = { l: b.left - box.left, t: b.top - box.top, w: b.width, h: b.height };
+      const r = layoutBox(hero, root);
       const P = (fx: number, fy: number): Pt => [r.l + r.w * fx, r.t + r.h * fy];
       const nodes = nodeEls.map((n): Pt => {
         const q = n.getBoundingClientRect();
@@ -108,7 +129,8 @@ export function Thread() {
         [P(0.58, 0.04), P(0.75, 0.16), P(0.69, 0.56)],
         [P(0.63, 0.98), P(0.37, 0.98), P(0.31, 0.42)],
         [P(0.26, -0.12), P(0.05, -0.02), P(0.06, 0.6)],
-        [P(0.07, 1.08), [g, r.t + r.h + 20], entry],
+        // Leaves the F and bends into the gutter, clear of the role line and the intro text below.
+        [P(0.05, 1.0), [g - 12, r.t + r.h + 10], entry],
       ];
       const heroSegs = segs.length;
       let prev = entry;
