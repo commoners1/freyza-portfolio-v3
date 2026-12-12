@@ -245,6 +245,80 @@ export const projects: Project[] = [
   // From the previous portfolio, with the client and role confirmed. Facts come
   // from the live site and the public source code; nothing beyond them.
   {
+    slug: "arthorithm",
+    title: "Knowing What Happened to Every Payment",
+    context: "Personal project · in progress",
+    summary:
+      "Arthorithm, a backend that watches payments for Indonesian merchants on one or more payment gateways: it records what happened to each payment, spots where the merchant's records and the provider's disagree, and keeps a tamper-evident history of the evidence.",
+    stack: ["Go", "PostgreSQL", "chi", "pgx", "sqlc", "goose", "OIDC", "Ed25519", "Docker Compose", "GitHub Actions"],
+    problem:
+      "Merchants in Indonesia often use more than one payment gateway, each with its own API, callbacks and error codes. A lost webhook leaves a paid order marked pending, a timed-out request retried by the client charges the customer twice, and working out what happened to one payment means searching logs across several systems. Monitoring catches HTTP errors, but not financial outcomes.",
+    built: [
+      "A multi-tenant API with organisations, projects and sandbox environments, API keys and roles. The tenant always comes from the authenticated credential, never from the request body.",
+      "Payment creation with idempotency keys: a retry with the same key returns the original result instead of creating a second payment.",
+      "A durable job runner in PostgreSQL, where workers claim jobs with leases and fencing tokens, so a stalled worker cannot overwrite the work of the one that replaced it.",
+      "A webhook inbox that verifies, stores and acknowledges each provider callback in one transaction, then processes it once per delivery.",
+      "Observer mode: the merchant's existing system sends events signed with Ed25519 through a small Go SDK built on the standard library alone, with no change of gateway.",
+      "A hash-linked evidence chain: every payment event is canonicalised and chained with SHA-256, so changing a past record breaks the chain.",
+      "Dashboard sign-in with OIDC and PKCE, server-side sessions, CSRF protection and rotating keys, plus per-tenant rate limits and quotas.",
+      "An operator CLI for migrations, seeding, quotas, keys and health checks.",
+    ],
+    architecture: {
+      nodes: [
+        { id: "merchant", label: "Merchant system", layer: 0, responsibility: "Sends signed payment events, or creates payments in the sandbox.", technology: "Go SDK · API key" },
+        { id: "dashboard", label: "Dashboard", layer: 0, responsibility: "Where a merchant's team signs in to follow its payments.", technology: "OIDC session" },
+        { id: "cli", label: "Operator CLI", layer: 0, responsibility: "Migrations, seeding, quotas, keys and health checks.", technology: "arthoctl" },
+        {
+          id: "api",
+          label: "API",
+          layer: 1,
+          responsibility: "Payments, observer events, provider webhooks and dashboard sessions.",
+          technology: "Go · chi",
+          note: "The tenant always comes from the authenticated credential, never from the request body.",
+        },
+        { id: "worker", label: "Worker", layer: 2, responsibility: "Claims jobs, calls the provider and applies the results.", technology: "Go" },
+        { id: "scheduler", label: "Scheduler", layer: 2, responsibility: "Housekeeping, such as purging expired sessions.", technology: "Go" },
+        {
+          id: "db",
+          label: "PostgreSQL",
+          layer: 3,
+          responsibility: "The single source of truth: payments, jobs, the webhook inbox, the outbox and the evidence chain.",
+          technology: "PostgreSQL · pgx · sqlc",
+          note: "No separate message broker: jobs and the inbox live in the database.",
+        },
+        { id: "provider", label: "Payment provider", layer: 3, responsibility: "Creates payments and reports their outcome by webhook.", technology: "Mock provider (sandbox)" },
+      ],
+      edges: [
+        { source: "merchant", target: "api", label: "signed events" },
+        { source: "dashboard", target: "api", label: "signs in" },
+        { source: "provider", target: "api", label: "webhooks" },
+        { source: "api", target: "db", label: "commits state and jobs" },
+        { source: "worker", target: "db", label: "claims jobs with leases" },
+        { source: "worker", target: "provider", label: "creates and looks up payments" },
+        { source: "scheduler", target: "db", label: "housekeeping" },
+        { source: "cli", target: "db", label: "migrates and seeds" },
+      ],
+      description: "Containers, networks and the local sign-in provider are left out. The provider is a mock: real gateway adapters come later.",
+      illustrative: true,
+    },
+    hard: [
+      {
+        title: "A timeout is not a failure",
+        body: "Before calling a provider, the worker commits a submitting state. If the call times out, the payment becomes unknown and is settled by looking it up with the provider, never by sending it again. That is what stops a double charge. No external call happens inside a database transaction, and no lock is held during one.",
+      },
+      {
+        title: "Delivered at least once, applied once",
+        body: "The system does not claim exactly-once delivery. Jobs and webhooks may run more than once; leases, fencing tokens and state guards make sure each business effect happens only once. Integration tests against real PostgreSQL cover lost leases, duplicate webhooks and idempotent replays.",
+      },
+      {
+        title: "Money and tenants, kept exact",
+        body: "Amounts are integer minor units with an explicit currency, never floats, and capped so they stay exact in JSON. Tenant isolation is in the schema itself, with composite foreign keys and scoped queries, and negative tests try to read across tenants.",
+      },
+    ],
+    note: "A personal project, in progress, written as a specification before any code, with every design decision recorded as an architecture decision record. The backend foundation is done; real adapters for Xendit, DOKU and Midtrans wait on sandbox accounts, because each must be confirmed against the provider's own documentation first. Sandbox only: a mock provider and synthetic data, no real money.",
+    noLink: "Nothing public to link to yet: it is still being built, and runs only in a sandbox.",
+  },
+  {
     slug: "notch-web-landing",
     title: "The Agency's Front Door",
     context: "NOTCH · company website and CMS",
@@ -314,6 +388,77 @@ export const projects: Project[] = [
     ],
     note: "Built at NOTCH.",
     link: { href: "https://notch.id", label: "notch.id", kind: "live" },
+  },
+  {
+    slug: "freyku-ai",
+    title: "Chatbots That Answer From Your Own Documents",
+    context: "Personal project · AI SaaS platform",
+    summary:
+      "A multi-tenant platform where a business builds a chatbot from its own documents and puts it on its website, answering with a local model, a cloud model, or both.",
+    stack: ["React", "NestJS", "FastAPI", "Celery", "PostgreSQL", "Qdrant", "Redis", "Ollama", "OpenAI", "Docker"],
+    problem:
+      "A business wants a chatbot that answers from its own documents and website, not from whatever a general model happens to know. Several businesses share one platform, so no one may ever see another's bots, documents or conversations, and every answer costs money if it goes to a cloud model.",
+    built: [
+      "A React dashboard where a team manages its bots, knowledge sources, API keys, members, usage and billing.",
+      "A NestJS gateway with sign-in, refresh tokens, roles (owner, admin, member) and every query scoped to the user's organisation, plus live chat over WebSockets.",
+      "A FastAPI service that finds the relevant passages in Qdrant and builds the answer from them (retrieval-augmented generation).",
+      "Celery workers that ingest uploaded files, scrape web pages and reindex a bot's knowledge in the background.",
+      "An embeddable chat widget a business adds to its own website.",
+      "Local, cloud and hybrid answering: a local model through Ollama, OpenAI, or the local model checked and improved by the cloud one.",
+    ],
+    architecture: {
+      nodes: [
+        { id: "visitor", label: "Website visitor", layer: 0, responsibility: "Asks the business's chatbot a question.", technology: "Chat widget" },
+        { id: "team", label: "Business team", layer: 0, responsibility: "Builds bots and feeds them documents and web pages.", technology: "Browser" },
+        { id: "dashboard", label: "Dashboard", layer: 1, responsibility: "Bots, knowledge sources, API keys, members, usage and billing.", technology: "React · Vite" },
+        {
+          id: "gateway",
+          label: "Gateway API",
+          layer: 2,
+          responsibility: "Signs users in, checks roles, keeps each organisation's data apart and carries live chat.",
+          technology: "NestJS · Prisma · Socket.io",
+          note: "Every bot, document and conversation belongs to one organisation, and every query is scoped to it.",
+        },
+        {
+          id: "brain",
+          label: "Brain",
+          layer: 3,
+          responsibility: "Finds the relevant passages and writes the answer with a local model, a cloud model, or both.",
+          technology: "FastAPI · Ollama · OpenAI",
+        },
+        { id: "worker", label: "Workers", layer: 3, responsibility: "Ingest files, scrape pages and reindex knowledge in the background.", technology: "Celery · Redis" },
+        { id: "db", label: "Database", layer: 4, responsibility: "Organisations, users, bots, conversations and usage.", technology: "PostgreSQL" },
+        { id: "vectors", label: "Vector store", layer: 4, responsibility: "Embeddings of every document chunk, searched for each question.", technology: "Qdrant" },
+      ],
+      edges: [
+        { source: "visitor", target: "gateway", label: "chats through the widget" },
+        { source: "team", target: "dashboard", label: "manages bots" },
+        { source: "dashboard", target: "gateway", label: "calls" },
+        { source: "gateway", target: "brain", label: "asks for an answer" },
+        { source: "gateway", target: "worker", label: "queues ingestion" },
+        { source: "gateway", target: "db", label: "reads and writes" },
+        { source: "worker", target: "vectors", label: "stores embeddings" },
+        { source: "brain", target: "vectors", label: "searches" },
+      ],
+      description: "File storage, monitoring and the deployment setup are left out.",
+      illustrative: true,
+    },
+    hard: [
+      {
+        title: "Many businesses, one platform",
+        body: "Bots, documents and conversations all belong to an organisation, and the gateway scopes every query to the signed-in user's organisation, so one customer can never reach another's data.",
+      },
+      {
+        title: "Answers from their documents, not from memory",
+        body: "Uploaded files and scraped pages are split into chunks and embedded in the background; each question then pulls the closest chunks from Qdrant into the prompt, so the bot answers from the business's own material.",
+      },
+      {
+        title: "A cheap model that gets checked",
+        body: "In hybrid mode a local model answers first and a cloud model evaluates the answer and improves it when needed. The pairs and their scores are stored, so how often the local answer needed fixing can be measured. Without a cloud key it falls back to the local model alone.",
+      },
+    ],
+    note: "A personal project.",
+    link: { href: "https://github.com/commoners1/freyku-ai-chatbot", label: "github.com/commoners1/freyku-ai-chatbot", kind: "source" },
   },
   {
     slug: "parliament-hr",
@@ -397,77 +542,6 @@ export const projects: Project[] = [
     hard: [],
     note: "A client project at PT Akses Prima Indonesia (2022–2023), built with a colleague.",
     noLink: "Nothing public to link to: the site is not online at the moment.",
-  },
-  {
-    slug: "freyku-ai",
-    title: "Chatbots That Answer From Your Own Documents",
-    context: "Personal project · AI SaaS platform",
-    summary:
-      "A multi-tenant platform where a business builds a chatbot from its own documents and puts it on its website, answering with a local model, a cloud model, or both.",
-    stack: ["React", "NestJS", "FastAPI", "Celery", "PostgreSQL", "Qdrant", "Redis", "Ollama", "OpenAI", "Docker"],
-    problem:
-      "A business wants a chatbot that answers from its own documents and website, not from whatever a general model happens to know. Several businesses share one platform, so no one may ever see another's bots, documents or conversations, and every answer costs money if it goes to a cloud model.",
-    built: [
-      "A React dashboard where a team manages its bots, knowledge sources, API keys, members, usage and billing.",
-      "A NestJS gateway with sign-in, refresh tokens, roles (owner, admin, member) and every query scoped to the user's organisation, plus live chat over WebSockets.",
-      "A FastAPI service that finds the relevant passages in Qdrant and builds the answer from them (retrieval-augmented generation).",
-      "Celery workers that ingest uploaded files, scrape web pages and reindex a bot's knowledge in the background.",
-      "An embeddable chat widget a business adds to its own website.",
-      "Local, cloud and hybrid answering: a local model through Ollama, OpenAI, or the local model checked and improved by the cloud one.",
-    ],
-    architecture: {
-      nodes: [
-        { id: "visitor", label: "Website visitor", layer: 0, responsibility: "Asks the business's chatbot a question.", technology: "Chat widget" },
-        { id: "team", label: "Business team", layer: 0, responsibility: "Builds bots and feeds them documents and web pages.", technology: "Browser" },
-        { id: "dashboard", label: "Dashboard", layer: 1, responsibility: "Bots, knowledge sources, API keys, members, usage and billing.", technology: "React · Vite" },
-        {
-          id: "gateway",
-          label: "Gateway API",
-          layer: 2,
-          responsibility: "Signs users in, checks roles, keeps each organisation's data apart and carries live chat.",
-          technology: "NestJS · Prisma · Socket.io",
-          note: "Every bot, document and conversation belongs to one organisation, and every query is scoped to it.",
-        },
-        {
-          id: "brain",
-          label: "Brain",
-          layer: 3,
-          responsibility: "Finds the relevant passages and writes the answer with a local model, a cloud model, or both.",
-          technology: "FastAPI · Ollama · OpenAI",
-        },
-        { id: "worker", label: "Workers", layer: 3, responsibility: "Ingest files, scrape pages and reindex knowledge in the background.", technology: "Celery · Redis" },
-        { id: "db", label: "Database", layer: 4, responsibility: "Organisations, users, bots, conversations and usage.", technology: "PostgreSQL" },
-        { id: "vectors", label: "Vector store", layer: 4, responsibility: "Embeddings of every document chunk, searched for each question.", technology: "Qdrant" },
-      ],
-      edges: [
-        { source: "visitor", target: "gateway", label: "chats through the widget" },
-        { source: "team", target: "dashboard", label: "manages bots" },
-        { source: "dashboard", target: "gateway", label: "calls" },
-        { source: "gateway", target: "brain", label: "asks for an answer" },
-        { source: "gateway", target: "worker", label: "queues ingestion" },
-        { source: "gateway", target: "db", label: "reads and writes" },
-        { source: "worker", target: "vectors", label: "stores embeddings" },
-        { source: "brain", target: "vectors", label: "searches" },
-      ],
-      description: "File storage, monitoring and the deployment setup are left out.",
-      illustrative: true,
-    },
-    hard: [
-      {
-        title: "Many businesses, one platform",
-        body: "Bots, documents and conversations all belong to an organisation, and the gateway scopes every query to the signed-in user's organisation, so one customer can never reach another's data.",
-      },
-      {
-        title: "Answers from their documents, not from memory",
-        body: "Uploaded files and scraped pages are split into chunks and embedded in the background; each question then pulls the closest chunks from Qdrant into the prompt, so the bot answers from the business's own material.",
-      },
-      {
-        title: "A cheap model that gets checked",
-        body: "In hybrid mode a local model answers first and a cloud model evaluates the answer and improves it when needed. The pairs and their scores are stored, so how often the local answer needed fixing can be measured. Without a cloud key it falls back to the local model alone.",
-      },
-    ],
-    note: "A personal project.",
-    link: { href: "https://github.com/commoners1/freyku-ai-chatbot", label: "github.com/commoners1/freyku-ai-chatbot", kind: "source" },
   },
   {
     slug: "suds-and-sparkle",

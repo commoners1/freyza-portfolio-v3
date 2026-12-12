@@ -5,10 +5,11 @@ const CASES = [
   "/work/donation-ecosystem",
   "/work/notch-erp",
   "/work/salesforce-middleware",
+  "/work/arthorithm",
   "/work/notch-web-landing",
+  "/work/freyku-ai",
   "/work/parliament-hr",
   "/work/indohajj",
-  "/work/freyku-ai",
   "/work/suds-and-sparkle",
   "/work/john-law-firm",
 ];
