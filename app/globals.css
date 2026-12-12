@@ -388,10 +388,15 @@
   }
 }
 
-/* The curtain's frame: fixed and empty at rest, laid over the viewport while it runs (see .opener-frame). */
+/*
+ * The curtain's frame: empty at rest, laid over the viewport while it runs
+ * (see .opener-frame). At rest it waits at the top of the page, not fixed:
+ * Safari tints its toolbars from fixed layers at the screen's edges.
+ */
 .curtain-frame {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
   z-index: 70;
   overflow: clip;
   pointer-events: none;
