@@ -1,0 +1,49 @@
+I play guitar, and piano and violin are next on my list. Somewhere along the way I noticed that the habits that make practice work are the same ones that make engineering work. Music is just much less forgiving about it, because you can hear every mistake.
+
+## Slow is the fast way
+
+Every guitar teacher says it, and every student ignores it at first: play it slowly until it is clean, and only then speed up. Practising a passage fast and sloppy mostly teaches your hands the sloppiness.
+
+The psychologist K. Anders Ericsson and his colleagues called the effective kind of practice **deliberate practice**. In their 1993 paper they describe it as effortful activity aimed at improving a specific part of performance, with feedback, rather than simply playing for enjoyment. The amount of deliberate practice, not just the years spent, helped explain differences between performers.
+
+Code has the same trap. Ten years of writing the same kind of feature is not the same as ten years of getting better. What helps is the deliberate version: pick the part you are weak at, like reading a query plan or writing a test for a race condition, slow down, and get feedback.
+
+## Short feedback loops
+
+When you practise an instrument, the feedback is instant: a wrong note sounds wrong right away. That tight loop is why practice works.
+
+Software gets worse the longer the loop gets. A typo caught by the editor costs a second. The same mistake caught by a test costs a minute, by review an hour, and by a user in production a day and some trust. A lot of good engineering practice is really about shortening that loop: type checking, fast tests, small pull requests, previews of every change. It is the closest thing code has to hearing the wrong note as you play it.
+
+## A tuning system that is wrong on purpose
+
+Here is where the mathematics comes in. Two notes sound consonant when their frequencies form simple ratios. An octave is 2:1. A perfect fifth is 3:2.
+
+Western instruments like the piano and the fretted guitar use **twelve-tone equal temperament**. The octave is split into twelve equal steps, so each semitone multiplies the frequency by the twelfth root of two:
+
+```ts
+const A4 = 440; // Hz, the usual concert pitch reference
+
+/** Frequency of the note n semitones above (or below) A4. */
+const frequency = (n: number) => A4 * 2 ** (n / 12);
+
+frequency(12); // 880: one octave up, exactly 2:1
+frequency(7); // ≈ 659.26 Hz, the E above: an equal-tempered fifth
+```
+
+The catch: 2^(7/12) is about 1.4983, not 1.5. The equal-tempered fifth is slightly flat, by roughly 2 cents (hundredths of a semitone). Almost every interval on a piano is a little bit out of tune.
+
+That is a deliberate trade-off. Tune an instrument to make some intervals perfectly pure in one key, and other keys sound worse, some badly so. Equal temperament gives up a little purity everywhere so that every key is usable and instruments can play together. A guitarist can change key mid-song, and a band can play in any key without retuning.
+
+That is the most engineering-like idea in music. The best standard is often not the perfect solution for one case. It is the slightly imperfect one that works everywhere. Protocols, file formats and API conventions are full of the same compromise.
+
+## Listening before playing
+
+Good musicians listen more than they play. In a band you adjust to the drummer's timing and leave space for the singer. Play over everyone and you are technically busy but musically lost.
+
+Joining an existing codebase is the same. Before adding anything, read how things are already done: the naming, the error handling, the patterns the team settled on. A change that fits the existing style, even an imperfect one, often helps more than a brilliant change that plays in a different key.
+
+## The part that does not transfer
+
+There is one place where the analogy breaks, and it is worth admitting. A performance happens once, in time, and is gone. Software stays and gets read, changed and run again for years. So in code, clarity matters even more than in music. Write code the way you would want to sight-read it.
+
+I am still learning both, slowly, on purpose.

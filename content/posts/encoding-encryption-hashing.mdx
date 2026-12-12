@@ -1,0 +1,97 @@
+Three words get swapped all the time in code reviews, tickets and job interviews: encoding, encryption and hashing. They all turn data into something that looks like noise, so they feel interchangeable. They are not. Each answers a different question, and using the wrong one is how a "secure" system ends up storing passwords anyone can read.
+
+The short version:
+
+| | Reversible? | Needs a key? | What it is for |
+|---|---|---|---|
+| Encoding | Yes, by anyone | No | Moving data safely through a channel |
+| Encryption | Yes, with the key | Yes | Keeping data secret |
+| Hashing | No | No | Proving data has not changed, or checking a secret without storing it |
+
+## Encoding: a change of clothes
+
+Encoding rewrites data into a different alphabet so it survives a trip through a system that would otherwise mangle it. Email bodies, URLs and JSON strings all have characters they cannot carry raw. Base64, defined in RFC 4648, maps every 3 bytes onto 4 characters from a safe 64-character set.
+
+The letters `Hi` are the bytes `0x48 0x69`. Regroup those 16 bits into 6-bit chunks, look each one up in the Base64 table, pad to a multiple of four, and you get `SGk=`. Anyone can reverse it, with no secret involved:
+
+```ts
+Buffer.from("Hi").toString("base64"); // "SGk="
+Buffer.from("SGk=", "base64").toString(); // "Hi"
+```
+
+That is the whole point, and also the trap. Encoding hides nothing. A config file with a Base64 "encrypted" password is a config file with a password in it.
+
+The same goes for JSON Web Tokens. The header and payload of a signed JWT are Base64url-encoded JSON (RFC 7519). The signature proves the token was not tampered with. It does not hide what is inside. Paste any JWT into a decoder and the claims are right there, so never put anything in a token payload you would not show the user.
+
+## Encryption: a lock with a key
+
+Encryption is reversible too, but only for someone holding the key. It answers the question "who is allowed to read this?"
+
+There are two families. **Symmetric** encryption uses the same key to lock and unlock. AES, standardised in FIPS 197, is the one you will meet everywhere. **Asymmetric** (public-key) encryption uses a key pair: anyone can encrypt with the public key, and only the private key decrypts. In practice the two are combined: public-key cryptography agrees on a key, and a symmetric cipher does the heavy lifting.
+
+Encrypting is not enough on its own. You also want to know whether someone flipped bits in the ciphertext. Modern code uses **authenticated encryption**, such as AES in Galois/Counter Mode (NIST SP 800-38D), which produces an authentication tag alongside the ciphertext:
+
+```ts
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+
+const key = randomBytes(32); // 256-bit key: store it in a secrets manager, not in the code
+const iv = randomBytes(12); // a fresh nonce for every message, never reused with the same key
+
+const cipher = createCipheriv("aes-256-gcm", key, iv);
+const ciphertext = Buffer.concat([cipher.update("meet at noon", "utf8"), cipher.final()]);
+const tag = cipher.getAuthTag();
+
+const decipher = createDecipheriv("aes-256-gcm", key, iv);
+decipher.setAuthTag(tag); // if the ciphertext or tag was altered, final() throws
+const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+```
+
+Two rules matter more than the algorithm. Never reuse a nonce with the same key: with GCM that can leak both the message and the ability to forge new ones. And never invent your own cipher. Use the primitives your platform ships.
+
+## Hashing: a fingerprint
+
+A cryptographic hash turns input of any size into a fixed-size digest, and there is no key and no way back. Change a single bit of the input and the digest changes completely. SHA-256, from FIPS 180-4, is the common choice:
+
+```ts
+import { createHash } from "node:crypto";
+
+createHash("sha256").update("abc").digest("hex");
+// "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+```
+
+That digest is one of the standard's own test vectors. Hashes answer "is this the same data I saw before?". That makes them useful for download checksums, cache keys, deduplication and, wrapped in a key (HMAC), for proving that a webhook really came from the sender.
+
+## Passwords: where the confusion costs most
+
+Passwords need the one-way property of a hash: the server should be able to check a password without being able to recover it. But a plain fast hash is the wrong tool. SHA-256 is designed to be fast, and fast is exactly what an attacker with a leaked database and a graphics card wants.
+
+Password storage needs a deliberately **slow, salted** function. The OWASP Password Storage Cheat Sheet recommends Argon2id first, with scrypt, bcrypt or PBKDF2 as alternatives. Node ships scrypt:
+
+```ts
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+
+function hashPassword(password: string) {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 64);
+  return `${salt.toString("hex")}:${hash.toString("hex")}`;
+}
+
+function verifyPassword(password: string, stored: string) {
+  const [saltHex, hashHex] = stored.split(":");
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = scryptSync(password, Buffer.from(saltHex, "hex"), expected.length);
+  return timingSafeEqual(actual, expected); // constant-time comparison
+}
+```
+
+The salt makes identical passwords produce different hashes, so one precomputed table cannot crack them all. The cost makes every guess expensive. Tune the cost parameters to your hardware using current guidance rather than copying numbers from an old blog post. That includes this one.
+
+## A quick test
+
+When a design says "we'll secure it with X", ask which question it is answering:
+
+- **Must the data come back unchanged at the other end, and is it fine if anyone reads it?** Encode it.
+- **Must it come back, but only for certain people?** Encrypt it, with an authenticated mode and a properly stored key.
+- **Must it never come back, only be checked?** Hash it, and if it is a password, use a slow salted password hash.
+
+Most of the security mistakes I have seen described in write-ups are not exotic attacks. They are one of these three answered with the wrong tool.

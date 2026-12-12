@@ -1,0 +1,967 @@
+@import "tailwindcss";
+
+/*
+ * Theme colours are generated from lib/theme/tokens.ts and injected in the
+ * root layout as --bg, --ink, --fill, ... Tailwind utilities map onto them
+ * here, so components never hard-code a theme colour. Character art is the
+ * exception: it always uses the fixed brand inks (see components/art/toon.tsx).
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-rule: var(--rule);
+  --color-fill: var(--fill);
+  --color-on-fill: var(--on-fill);
+  --color-black: #0f0f0f;
+  --color-lime: #c7ff2e;
+  --color-coal: #2e2e2e;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  :root {
+    /* Page gutter; the green thread runs down its middle. */
+    --pad: clamp(1.25rem, 6vw, 5.5rem);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--fill);
+    color: var(--on-fill);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--fill);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  [data-theme="paper"] :focus-visible {
+    outline-color: var(--ink);
+  }
+}
+
+@layer components {
+  .container-page {
+    position: relative;
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+    padding-inline: var(--pad);
+  }
+
+  /* Condensed display type (Anton). */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    /* Anton caps are 0.86em tall: anything at or below that makes lines touch. */
+    line-height: 1;
+    letter-spacing: -0.005em;
+  }
+
+  /* Light sticker card: the character always lives on one, in both themes. */
+  .sticker {
+    border: 3px solid var(--color-black);
+    border-radius: 1.75rem;
+    overflow: hidden;
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.75rem 1.4rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    border: 2px solid var(--color-black);
+    transition: transform 250ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .btn-fill {
+    background: var(--fill);
+    color: var(--on-fill);
+  }
+  .btn-fill:hover {
+    transform: translateY(-3px) rotate(-2deg);
+  }
+  .btn-ghost {
+    border-color: var(--rule);
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    border-color: var(--ink);
+  }
+
+  /* Highlighter for a phrase in running text. */
+  .mark {
+    background: var(--fill);
+    color: var(--on-fill);
+    padding: 0 0.14em;
+    border-radius: 0.18em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+    text-decoration-color: var(--fill);
+    transition: text-decoration-color 150ms ease;
+  }
+  [data-theme="paper"] .link {
+    text-decoration-color: var(--ink);
+  }
+  .link:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--on-fill);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+}
+
+/*
+ * Tones: a section carrying data-theme="dark" (black) or data-theme="paper"
+ * (white) repaints itself, and every token inside follows. Pages alternate
+ * them, black first.
+ */
+[data-theme] {
+  background-color: var(--bg);
+  color: var(--ink);
+}
+
+/* The wave a section draws over the one before it, in its own colour. */
+.wave-edge {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: 100%;
+  height: clamp(16px, 2.6vw, 36px);
+  fill: var(--bg);
+  pointer-events: none;
+}
+
+/* Thread nodes pop in as the line reaches them. */
+.thread circle {
+  fill: var(--color-lime);
+  stroke: var(--color-black);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform 450ms cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.thread circle.is-lit {
+  transform: scale(1);
+}
+
+/* ---------- The road (journey) ---------- */
+
+.road-world {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.road-world.is-pinned {
+  overflow: hidden;
+}
+.road-track {
+  position: relative;
+  width: max(2400px, 320vw);
+  height: 100%;
+}
+.road-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9vh;
+  height: 84px;
+  background: var(--color-coal);
+  border-block: 3px solid var(--color-black);
+}
+/* Pinned, the track stops short of the right edge: the road carries on past it. */
+.road-world.is-pinned .road-strip {
+  right: -100vw;
+}
+.road-strip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 6px;
+  margin-top: -3px;
+  background: repeating-linear-gradient(90deg, var(--color-lime) 0 56px, transparent 56px 124px);
+}
+.road-sign {
+  position: absolute;
+  bottom: calc(9vh + 84px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.road-sign:nth-child(odd) .road-card {
+  rotate: -3deg;
+}
+.road-sign:nth-child(even) .road-card {
+  rotate: 2.5deg;
+}
+.road-post {
+  width: 14px;
+  height: clamp(36px, 9vh, 110px);
+  margin-top: -3px;
+  background: #fff;
+  border: 3px solid var(--color-black);
+  border-top: 0;
+}
+.road-car {
+  position: absolute;
+  z-index: 2;
+  left: clamp(8px, 7vw, 140px);
+  bottom: calc(9vh + 18px);
+  width: clamp(240px, 34vw, 470px);
+  pointer-events: none;
+}
+.road-car-body {
+  transform-origin: 70% 90%;
+}
+.road-car svg {
+  overflow: visible;
+}
+
+/* ---------- The character in the corner (home) ---------- */
+
+.buddy {
+  position: fixed;
+  z-index: 40;
+  right: clamp(0.5rem, 2vw, 1.5rem);
+  /* Peeks up from the bottom edge on every screen; on phones the pill nav moves left to make room. */
+  bottom: 0;
+  width: clamp(4.5rem, 8vw, 6.5rem);
+  pointer-events: none;
+}
+.buddy-say {
+  position: absolute;
+  right: 70%;
+  bottom: 88%;
+  white-space: nowrap;
+  border: 2.5px solid var(--color-black);
+  border-radius: 999px 999px 4px 999px;
+  background: #fff;
+  color: var(--color-black);
+  padding: 0.15rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ---------- Opening loader and page curtain ---------- */
+
+.opener {
+  display: none;
+}
+.is-opening .opener {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  transition: translate 750ms cubic-bezier(0.76, 0, 0.24, 1);
+  /* If script stalls, never trap the page behind it: gone by CAP_MS (opener.tsx) after first paint. */
+  animation: opener-fallback 0s 3.2s forwards;
+}
+.opener.is-leaving {
+  translate: 0 calc(-100% - 48px);
+}
+.opener-road {
+  position: relative;
+  margin-top: 1.5rem;
+  height: clamp(4.5rem, 9vw, 7.5rem);
+  border-bottom: 6px solid var(--color-coal);
+}
+.opener-line {
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 100%;
+  height: 6px;
+  background: var(--color-lime);
+  transform-origin: left center;
+  scale: var(--progress, 0) 1;
+}
+/* Transforms only (no layout shift): the track slides by the road's width, the car back by its own. */
+.opener-car-track {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  translate: calc(var(--progress, 0) * 100%) 0;
+}
+.opener-car {
+  width: clamp(8rem, 15vw, 13rem);
+  translate: calc(var(--progress, 0) * -100%) 0;
+}
+.opener-car svg {
+  overflow: visible;
+}
+.opener-wave,
+.curtain-wave {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: clamp(20px, 3vw, 40px);
+  fill: var(--bg);
+}
+.opener-wave,
+.curtain-wave-bottom {
+  top: calc(100% - 1px);
+  scale: 1 -1;
+}
+.curtain-wave-top {
+  bottom: calc(100% - 1px);
+}
+@keyframes opener-fallback {
+  to {
+    visibility: hidden;
+  }
+}
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  pointer-events: none;
+  translate: 0 calc(100% + 48px);
+}
+.curtain[data-phase="covering"],
+.curtain[data-phase="covered"] {
+  visibility: visible;
+  pointer-events: auto;
+  translate: 0 0;
+  transition: translate 280ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+.curtain[data-phase="revealing"] {
+  visibility: visible;
+  translate: 0 calc(-100% - 48px);
+  transition: translate 380ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+.curtain-label {
+  font-size: clamp(4rem, 14vw, 12rem);
+  opacity: 0;
+  translate: 0 25%;
+  transition:
+    opacity 160ms,
+    translate 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.curtain[data-phase="covering"] .curtain-label,
+.curtain[data-phase="covered"] .curtain-label,
+.curtain[data-phase="revealing"] .curtain-label {
+  opacity: 1;
+  translate: 0 0;
+}
+.curtain[data-phase="covering"] .curtain-label {
+  transition-delay: 60ms;
+}
+
+/* ---------- Motion ---------- */
+
+/*
+ * Hero pieces start hidden only when script runs and motion is welcome; the
+ * intro timeline reveals them. The keyframe fallback shows them anyway after
+ * 2.5s if the bundle never arrives.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* If script is slow, show the hero anyway, at the loader's cap (CAP_MS in opener.tsx). One delay for
+     every page, so lifting the loader never shifts it; home-motion.tsx then skips the entrance. On a slow
+     connection (is-lite, head script) the hero never waits at all. */
+  .js:not(.is-lite) [data-intro] {
+    visibility: hidden;
+    animation: intro-fallback 0s 3.2s forwards;
+  }
+}
+@keyframes intro-fallback {
+  to {
+    visibility: visible;
+  }
+}
+
+/* Ambient loops inside the illustrations (only when motion is welcome). */
+@media (prefers-reduced-motion: no-preference) {
+  .t-tap {
+    animation: t-tap 0.3s ease-in-out infinite alternate;
+  }
+  /* Typing: each hand pivots at its shoulder in uneven bursts with pauses,
+     on different cycle lengths so the two never fall into step. */
+  .t-type-l,
+  .t-type-r {
+    transform-box: fill-box;
+    animation: t-type 2.9s linear infinite;
+  }
+  .t-type-l {
+    transform-origin: 100% 0%;
+    animation-duration: 3.7s;
+    animation-delay: -1.3s;
+  }
+  .t-type-r {
+    transform-origin: 0% 0%;
+    animation-name: t-type-r;
+  }
+  .t-bounce {
+    animation: t-bounce 3.4s ease-in-out infinite;
+  }
+  .t-sip {
+    transform-box: fill-box;
+    transform-origin: 0% 100%;
+    animation: t-sip 4.8s ease-in-out infinite;
+  }
+  .t-nod {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    animation: t-nod 1.6s ease-in-out infinite;
+  }
+  .t-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: t-blink 5.5s infinite;
+  }
+  .t-code {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: t-code 4s steps(10, end) infinite;
+  }
+  .t-code:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+  .t-code:nth-child(3) {
+    animation-delay: 1s;
+  }
+  .t-code:nth-child(4) {
+    animation-delay: 1.5s;
+  }
+  .t-steam {
+    animation: t-steam 2.8s ease-in-out infinite;
+  }
+  .t-steam + .t-steam {
+    animation-delay: 1.4s;
+  }
+  .t-ray {
+    animation: t-ray 1.6s ease-in-out infinite alternate;
+  }
+  .t-ray:nth-child(2) {
+    animation-delay: 0.3s;
+  }
+  .t-ray:nth-child(3) {
+    animation-delay: 0.6s;
+  }
+  .t-note {
+    animation: t-note 3s ease-in-out infinite;
+  }
+  .t-note + .t-note {
+    animation-delay: 1.5s;
+  }
+  .t-spin {
+    animation: t-spin 22s linear infinite;
+  }
+  .t-float {
+    animation: t-float 2s ease-in-out infinite alternate;
+  }
+  .t-strum {
+    transform-box: fill-box;
+    transform-origin: 0% 0%;
+    animation: t-strum 0.5s ease-in-out infinite alternate;
+  }
+  .t-twinkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: t-twinkle 2.2s ease-in-out infinite;
+  }
+  .t-twinkle:nth-child(2) {
+    animation-delay: 0.7s;
+  }
+  .t-twinkle:nth-child(3) {
+    animation-delay: 1.4s;
+  }
+  .t-rumble {
+    animation: t-rumble 0.18s ease-in-out infinite alternate;
+  }
+  .t-pose-in {
+    animation: t-pose-in 450ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .buddy {
+    transition: translate 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .buddy.is-ducking {
+    translate: 0 70%;
+  }
+  .buddy-say {
+    animation: t-pose-in 450ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .buddy.is-ducking .buddy-say {
+    opacity: 0;
+  }
+  .buddy-wave {
+    transform-box: view-box;
+    transform-origin: 92px 104px;
+    animation: buddy-wave 0.9s ease-in-out infinite alternate;
+  }
+  button:hover .t-spin {
+    animation-duration: 6s;
+  }
+}
+
+/* Phones: the screen is too narrow for the character to sit beside the text, so it keeps out of the
+   way. It stays down through the home hero (the buttons are there), and the bubble, which would cover
+   a line of text, pops up with each new mood and then goes. After the motion block so it wins. */
+@media (max-width: 47.99rem) {
+  .buddy {
+    width: 3.75rem;
+    right: 0.25rem;
+  }
+  .buddy.is-away {
+    /* its own height and a little more (the bubble sits above it): fully out of sight */
+    translate: 0 calc(100% + 3rem);
+  }
+  .buddy-say {
+    animation: buddy-say-brief 3s both;
+    /* Just above the head, right-aligned over the character, so it reaches left as little as possible. */
+    right: 0;
+    bottom: 100%;
+  }
+}
+/* Only the narrowest phones (320px class): there a longer bubble ("road trip!") would reach 20px into the
+   pill, so it rises just above the pill's top (70px up). Measured: from 340px no bubble touches the pill. */
+@media (max-width: 21.24rem) {
+  .buddy-say {
+    bottom: 4.75rem;
+  }
+}
+@keyframes buddy-say-brief {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes buddy-wave {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes t-type {
+  0%, 100% { transform: rotate(0deg); }
+  5% { transform: rotate(4deg); }
+  9% { transform: rotate(0deg); }
+  14% { transform: rotate(3deg); }
+  17% { transform: rotate(-1deg); }
+  23% { transform: rotate(4deg); }
+  27% { transform: rotate(0deg); }
+  50% { transform: rotate(0deg); }
+  55% { transform: rotate(3deg); }
+  58% { transform: rotate(-1deg); }
+  62% { transform: rotate(2deg); }
+  66% { transform: rotate(0deg); }
+}
+@keyframes t-type-r {
+  0%, 100% { transform: rotate(0deg); }
+  4% { transform: rotate(-3deg); }
+  8% { transform: rotate(1deg); }
+  12% { transform: rotate(-4deg); }
+  16% { transform: rotate(0deg); }
+  20% { transform: rotate(-2deg); }
+  24% { transform: rotate(0deg); }
+  40% { transform: rotate(0deg); }
+  44% { transform: rotate(-4deg); }
+  48% { transform: rotate(1deg); }
+  53% { transform: rotate(-3deg); }
+  57% { transform: rotate(0deg); }
+  78% { transform: rotate(0deg); }
+  82% { transform: rotate(-3deg); }
+  86% { transform: rotate(0deg); }
+}
+@keyframes t-bounce {
+  0%, 46%, 100% { transform: translateY(0); }
+  4%, 12%, 20%, 28%, 36% { transform: translateY(-4px); }
+  8%, 16%, 24%, 32%, 40% { transform: translateY(0); }
+}
+@keyframes t-tap {
+  to {
+    transform: translate(1px, -4px);
+  }
+}
+@keyframes t-sip {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80%,
+  90% {
+    transform: rotate(-6deg) translateY(-3px);
+  }
+}
+@keyframes t-nod {
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes t-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes t-code {
+  0% {
+    transform: scaleX(0);
+  }
+  45%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes t-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+/* Slow and gentle: no flashing (WCAG 2.3.1). */
+@keyframes t-ray {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes t-note {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-8px, -18px);
+  }
+}
+@keyframes t-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes t-float {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes t-strum {
+  to {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes t-twinkle {
+  0%,
+  100% {
+    transform: scale(0.5) rotate(0);
+  }
+  50% {
+    transform: scale(1) rotate(45deg);
+  }
+}
+@keyframes t-rumble {
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes t-pose-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Marginalia article body. Long-form measure, calm rhythm. */
+@layer components {
+  .article {
+    font-size: 1.125rem;
+    line-height: 1.75;
+  }
+  .article > * + * {
+    margin-top: 1.25em;
+  }
+  .article h2 {
+    margin-top: 1.6em;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    line-height: 1;
+    text-transform: uppercase;
+    scroll-margin-top: 6rem;
+  }
+  .article h3 {
+    margin-top: 2em;
+    font-size: 1.35rem;
+    font-weight: 600;
+    scroll-margin-top: 6rem;
+  }
+  .article a {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .article strong {
+    font-weight: 650;
+  }
+  .article ul,
+  .article ol {
+    padding-left: 1.4em;
+  }
+  .article ul {
+    list-style: disc;
+  }
+  .article ol {
+    list-style: decimal;
+  }
+  .article li + li {
+    margin-top: 0.5em;
+  }
+  .article li::marker {
+    color: var(--accent);
+  }
+  .article blockquote {
+    border-left: 4px solid var(--fill);
+    padding-left: 1rem;
+    color: var(--muted);
+  }
+  .article :not(pre) > code {
+    border: 1px solid var(--rule);
+    border-radius: 0.4rem;
+    background: var(--surface);
+    padding: 0.1em 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+  .article pre {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: 1.25rem;
+    padding: 1.1rem 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+  /* Shiki dual themes: dark is the default theme, Paper switches to light. */
+  .article pre.shiki {
+    background: var(--shiki-dark-bg);
+    color: var(--shiki-dark);
+  }
+  .article pre.shiki span {
+    color: var(--shiki-dark);
+  }
+  [data-theme="paper"] .article pre.shiki {
+    border: 3px solid var(--color-black);
+    background: var(--shiki-light-bg);
+    color: var(--shiki-light);
+  }
+  [data-theme="paper"] .article pre.shiki span {
+    color: var(--shiki-light);
+  }
+  .article .table-scroll {
+    overflow-x: auto;
+  }
+  .article table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .article th,
+  .article td {
+    border-bottom: 1px solid var(--rule);
+    padding: 0.6rem 0.75rem 0.6rem 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .article th {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
+
+/* Order within chaos: the coherence slider, a chunky track in the sticker style, large thumb for touch. */
+@layer components {
+  .chaos-range {
+    appearance: none;
+    height: 2.75rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .chaos-range::-webkit-slider-runnable-track {
+    height: 0.9rem;
+    border: 3px solid var(--color-black);
+    border-radius: 999px;
+    background: var(--fill);
+  }
+  .chaos-range::-moz-range-track {
+    height: 0.9rem;
+    border: 3px solid var(--color-black);
+    border-radius: 999px;
+    background: var(--fill);
+  }
+  .chaos-range::-webkit-slider-thumb {
+    appearance: none;
+    margin-top: -0.85rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 3px solid var(--color-black);
+    border-radius: 999px;
+    background: #fff;
+  }
+  .chaos-range::-moz-range-thumb {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 3px solid var(--color-black);
+    border-radius: 999px;
+    background: #fff;
+  }
+  .chaos-range:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 999px;
+  }
+}
+
+/*
+ * Mobile menu. Closed, the panel is clipped away and invisible (out of the
+ * tab order and the accessibility tree, like `hidden`). With motion allowed it
+ * wipes down from the header and the links rise in one by one; closing is a
+ * quicker wipe back up. The rule under the header leads: it grows out from
+ * the centre before the panel drops, and shrinks back after it has gone. The
+ * icon's two lines turn into the cross.
+ */
+.menu-panel {
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+}
+.menu-panel[data-open] {
+  clip-path: inset(0 0 -1px 0);
+  visibility: visible;
+}
+.menu-rule {
+  transform: scaleX(0);
+}
+.menu-rule[data-open] {
+  transform: none;
+}
+.menu-icon line {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+[aria-expanded="true"] > .menu-icon .menu-top {
+  transform: translateY(4px) rotate(45deg);
+}
+[aria-expanded="true"] > .menu-icon .menu-bottom {
+  transform: translateY(-4px) rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-panel {
+    transition:
+      clip-path 300ms cubic-bezier(0.65, 0, 0.35, 1),
+      visibility 0s linear 300ms;
+  }
+  .menu-panel[data-open] {
+    transition:
+      clip-path 480ms cubic-bezier(0.65, 0, 0.35, 1) 200ms,
+      visibility 0s;
+  }
+  .menu-rule {
+    transition: transform 340ms cubic-bezier(0.65, 0, 0.35, 1) 240ms;
+  }
+  .menu-rule[data-open] {
+    transition: transform 380ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .menu-panel li {
+    opacity: 0;
+    transform: translateY(0.5em);
+    transition:
+      opacity 220ms ease-out,
+      transform 220ms ease-out;
+  }
+  .menu-panel[data-open] li {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 420ms ease-out,
+      transform 600ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    transition-delay: calc(340ms + var(--i, 0) * 65ms);
+  }
+  .menu-icon line {
+    transition: transform 360ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+}

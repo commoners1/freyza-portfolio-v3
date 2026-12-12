@@ -1,0 +1,58 @@
+Before you ship, failure feels like a bug: one wrong line, one fix. Production teaches something else. When a real system breaks, there is almost never a single cause. There is a chain of small, reasonable things that lined up on the same day.
+
+Richard Cook put it plainly in *How Complex Systems Fail*: catastrophe requires multiple failures, and single-point failures are not enough. Every complex system runs with some faults inside it all the time, held in check by layers of defence. An outage is the day enough of those layers have a hole in the same place.
+
+These are the notes I keep coming back to.
+
+## The network is a liar
+
+Locally, a request either works or throws. In production there is a third outcome: you do not know. The request may have reached the other side and done its work, with only the response lost on the way back.
+
+Payments make this concrete. A payment gateway sends a webhook to say a transaction succeeded. Your server is slow to answer, so the gateway assumes failure and sends it again. Now the same success arrives twice. If your handler naively records a donation each time, one donor has given twice on paper.
+
+The fix is not "make the network reliable". It is to make repeating safe:
+
+```ts
+// Record each gateway event once, however many times it is delivered.
+async function handleWebhook(event: GatewayEvent) {
+  const inserted = await db.processedEvent.createMany({
+    data: [{ gateway: event.gateway, eventId: event.id }],
+    skipDuplicates: true, // unique index on (gateway, eventId)
+  });
+  if (inserted.count === 0) return; // already handled: acknowledge and stop
+
+  await applyPayment(event); // in practice, do both in the same transaction
+}
+```
+
+This is **idempotency**: doing something twice has the same effect as doing it once. Payment APIs build it into their interfaces. Stripe, for example, accepts an idempotency key so a retried request cannot create a second charge. Once you start looking, you find the same question everywhere: queues that redeliver, jobs that restart, users who double-click.
+
+## Every call needs a deadline
+
+A slow dependency is often worse than a dead one. A dead service fails fast. A slow one holds your connections, threads and memory open while requests pile up behind it, until your own service falls over too.
+
+So every call across a network gets a timeout, and every retry gets a limit and a backoff. Retrying immediately and forever turns a hiccup into a self-inflicted flood. None of this is clever. It is just easy to forget, because nothing goes wrong until the day the other side gets slow.
+
+## You can only fix what you can see
+
+A surprising share of incident time is spent working out what is happening at all. Logs that say `Error: failed` with no request id, no input and no timing turn a ten-minute fix into an afternoon.
+
+The habit that helps most is cheap: log enough to reconstruct one request's story. Give each request a correlation id, record which dependency was called, how long it took and what it returned, and make sure errors carry their cause rather than replacing it. Then, during the stressful hour, you are reading evidence instead of guessing.
+
+## After it breaks: ask "how", not "who"
+
+The instinct after an incident is to find the person who pushed the bad change. That answer is almost always true and almost always useless. The person made a reasonable decision with the information and tools they had. Blame them, and the next person hides their mistakes.
+
+Google's SRE book describes a **blameless postmortem**: write down what happened, the impact, the timeline, the root causes and the follow-up actions, and focus on the conditions that allowed the failure rather than on the individual. The useful questions are about the system:
+
+- What made this mistake easy to make?
+- Why did no test, review or alert catch it?
+- What would have made it smaller or faster to undo?
+
+Each answer is a layer of defence you can add, and that is where the real fix lives.
+
+## The quiet lesson
+
+The deepest thing production teaches is humility. Systems that look simple on a diagram are full of timing, retries, caches and people. You will not predict every failure. What you can do is build so that failures are survivable: safe to repeat, quick to notice, small in scope and easy to undo.
+
+That is less exciting than a perfect system, but it is the one that is still running on Monday.

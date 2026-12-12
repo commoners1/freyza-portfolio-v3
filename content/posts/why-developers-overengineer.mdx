@@ -1,0 +1,37 @@
+Every developer has opened a project and found a factory that builds a strategy that wraps a single `if` statement. It is easy to laugh at. It is more useful to ask how it got there, because the person who wrote it was usually not showing off. They were trying to be responsible.
+
+Overengineering is building for problems you do not have yet. Underneath, it is rarely vanity. More often it is fear wearing a design pattern.
+
+## Where it comes from
+
+**Fear of the rewrite.** "What if we need to support five payment gateways later?" Nobody wants to be the person whose code had to be thrown away, so we build the plug-in system now, just in case. The cost is paid today, in full. The benefit arrives only if that particular future happens.
+
+**Borrowed problems.** We read how very large companies build their systems and copy the shape: microservices, event buses, three layers of caching. Their architecture answers their constraints: thousands of engineers, enormous traffic. Copy the solution without the problem and you inherit only the costs.
+
+**Unclear requirements.** When nobody can say what the system must do, flexibility feels like the safe bet. But code that can do anything is code nobody fully understands, and that is not the same as code that is easy to change.
+
+**It is fun.** Abstractions are satisfying to design. That is a real pleasure, and it is worth noticing when it is the main reason behind a decision.
+
+## What the classics actually said
+
+Kent Beck and the early Extreme Programming community gave this a name: **YAGNI**, "You Aren't Gonna Need It". Martin Fowler's write-up of it lists the costs of building a feature before it is needed. There is the cost of building it, the cost of delay to the things you could have built instead, and the cost of carrying it: every later change has to work around code that does nothing yet. And if the guess was wrong, there is also the cost of repair.
+
+Donald Knuth's line about optimisation is often quoted half-way. The full sentence from his 1974 paper is more careful: "We should forget about small efficiencies, say about 97% of the time: premature optimization is the root of all evil." In the same passage he says we should not pass up the critical 3%, and that the way to find it is to measure. That is not permission to ignore performance. It is a rule: optimise where measurement says it matters.
+
+And Sandi Metz's essay *The Wrong Abstraction* makes the point that hurts most: "duplication is far cheaper than the wrong abstraction". A premature abstraction collects special cases and flags until nobody dares to touch it. Two similar functions are cheap to merge later. A tangled shared one is expensive to pull apart.
+
+## Questions that keep it in check
+
+None of this means "never design ahead". Some decisions really are expensive to reverse, like a database schema or a public API. Those deserve thought up front. The skill is telling them apart. A few questions help:
+
+1. **What requirement does this serve, today?** If the answer starts with "in case", write the case down and leave the code out.
+2. **What does it cost to add later?** If adding it later is cheap, adding it now is a pure cost.
+3. **Have I seen it three times?** Wait for the third repetition before extracting a shared abstraction. By then you know what actually varies.
+4. **Can it be deleted easily?** Code that is easy to remove is easy to change. Prefer designs where a wrong guess can be thrown away.
+5. **Did I measure?** Caches, queues and replicas each solve a measured problem. Without a number, they are guesses that add moving parts.
+
+## Simple is not the same as naive
+
+The opposite of overengineering is not careless code. A simple design still validates its inputs, handles errors, has tests, and draws clear lines between parts. It just does not build machinery for problems that have not arrived.
+
+The best systems I have seen grow like this: they start small, they work, and each new piece of complexity arrives with a reason you can point to. That reason is the difference between engineering and decoration.

@@ -1,0 +1,43 @@
+I love detective stories: Sherlock Holmes, Detective Conan, quiet planners who notice what everyone else walks past. Somewhere along the way I noticed that I use the same method every working day. A bug is a mystery with a very patient culprit. It will wait as long as it takes for you to stop guessing.
+
+## Data before theories
+
+In *A Scandal in Bohemia*, Holmes warns Watson: "It is a capital mistake to theorise before one has data. Insensibly one begins to twist facts to suit theories, instead of theories to suit facts."
+
+That is the most common debugging mistake I know. An error appears, and within seconds we have a story: it must be the cache, it must be the new deploy. From then on, every log line gets read as support for the story. The fix goes in, the error comes back, and we have lost an hour defending a theory instead of testing it.
+
+The detective's order is the other way round. First collect: the exact error, when it started, what changed, which users, which inputs, what the logs say for one failing request from start to end. Only then start suspecting.
+
+## Seeing versus observing
+
+In the same story Holmes tells Watson, "You see, but you do not observe." Watson has climbed the stairs to their rooms hundreds of times and cannot say how many steps there are.
+
+Codebases are full of stairs we climb without counting. The warning that has been in the logs "forever". The retry that usually succeeds the second time. The test that is flaky, so everyone reruns it. Each of these is a clue we have trained ourselves not to see. When I am stuck, I go back to them and ask the boring question: why does that happen at all?
+
+## Try to prove yourself wrong
+
+In 1960 the psychologist Peter Wason gave people a sequence of three numbers, 2-4-6, and told them it followed a rule. Their job was to find the rule by proposing new triples and being told whether each one fitted. Most people formed a hypothesis, such as "numbers going up by two", and then proposed triples that would *confirm* it: 8-10-12, 20-22-24. Every one fitted, so they announced their rule with confidence, and many were wrong. The actual rule was simply "any three ascending numbers".
+
+What they rarely did was propose a triple that could *break* their idea, like 1-2-3. That is the habit worth building. When I think I know the cause, the useful test is the one that would fail if I am wrong:
+
+- If I think it is the cache, does the bug still happen with the cache off?
+- If I think it is the new deploy, does it happen on the previous version?
+- If I think it is one user's data, can I reproduce it with someone else's?
+
+A test that can only confirm tells you nothing. A test that could have failed, and didn't, tells you something real.
+
+## Eliminate the impossible
+
+Holmes's most famous line, from *The Sign of the Four*: "when you have eliminated the impossible, whatever remains, however improbable, must be the truth."
+
+In software, elimination is mechanical, and that is its strength. Bisect the commits until one change flips the behaviour. Remove half the input and see whether the error survives. Swap one component for a stub. Each step cuts the space of suspects, and it does so without asking you to be clever.
+
+It also explains why the real cause so often feels improbable: a time zone at a month boundary, a library update nobody noticed, two requests arriving in the same millisecond. If it were probable, someone would have guessed it already.
+
+## Stay calm, write it down
+
+The part of detective fiction I admire most is not the brilliance. It is the calm. A good detective is not rushed by the panic around them, because panic produces guesses, and guesses produce new problems.
+
+A notebook does the same job. I write down what I know, what I have ruled out, and what I am testing next. It keeps me honest about what is a fact and what is still a theory, and when the mystery is solved, it is the first draft of the postmortem.
+
+Holmes gets to explain his reasoning in the final chapter. The engineer's version is a short note in the ticket: what happened, how we found it, and what will keep it from happening again. It is less dramatic, but the next person to climb those stairs will know how many there are.
