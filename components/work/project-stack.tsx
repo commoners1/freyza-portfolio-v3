@@ -11,20 +11,20 @@ const CARD = [
 /**
  * The work as a deck of sticker cards that stack while you scroll
  * (position: sticky, no script needed). Each card opens its case study.
- * Phones get a plain list: iOS Safari tints its toolbar from sticky layers at
- * the screen's edge and keeps the colour.
+ * Phones get a plain list of cards sized to their own content: iOS Safari
+ * tints its toolbar from sticky layers at the screen's edge and keeps the colour.
  */
 export function ProjectStack({ projects, headingLevel = 3 }: { projects: Project[]; headingLevel?: 2 | 3 }) {
   const H = `h${headingLevel}` as const;
   return (
-    <ol className="grid auto-rows-fr gap-6 pb-8">
+    <ol className="grid gap-6 pb-8 md:auto-rows-fr">
       {projects.map((p, i) => {
         const c = CARD[i % CARD.length];
         return (
           <li key={p.slug} className="md:sticky" style={{ top: `calc(5.5rem + ${i * 1.5}rem)` }}>
             <Link
               href={`/work/${p.slug}`}
-              className={`group grid h-full min-h-[min(32rem,68svh)] content-between gap-10 rounded-[1.75rem] border-[3px] border-black p-[clamp(1.5rem,4vw,3.25rem)] ${c.bg} ${c.text}`}
+              className={`group grid h-full content-between md:min-h-[min(32rem,68svh)] gap-10 rounded-[1.75rem] border-[3px] border-black p-[clamp(1.5rem,4vw,3.25rem)] ${c.bg} ${c.text}`}
             >
               <div className="flex items-start justify-between gap-6">
                 <p className={`font-mono text-xs uppercase tracking-[0.14em] ${c.soft}`}>{p.context}</p>
