@@ -65,7 +65,8 @@
     width: 100%;
     max-width: 90rem;
     margin-inline: auto;
-    padding-inline: var(--pad);
+    /* Clear the notch in landscape (viewport-fit=cover). */
+    padding-inline: max(var(--pad), env(safe-area-inset-left)) max(var(--pad), env(safe-area-inset-right));
   }
 
   /* Condensed display type (Anton). */
@@ -267,7 +268,7 @@
 .buddy {
   position: fixed;
   z-index: 40;
-  right: clamp(0.5rem, 2vw, 1.5rem);
+  right: max(clamp(0.5rem, 2vw, 1.5rem), env(safe-area-inset-right));
   /* Peeks up from the bottom edge on every screen; on phones the pill nav moves left to make room. */
   bottom: 0;
   width: clamp(4.5rem, 8vw, 6.5rem);
@@ -620,8 +621,8 @@
      toolbar: the page ends above it, so the cut-off body hung in mid-air. */
   .buddy {
     width: 3.375rem;
-    right: 1rem;
-    bottom: 1rem;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .buddy-frame {
     aspect-ratio: 1;

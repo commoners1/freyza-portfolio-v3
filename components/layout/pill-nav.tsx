@@ -33,7 +33,7 @@ export function PillNav() {
 
   return (
     // Phones: on the left, so the corner character can peek up beside it. From md: centred.
-    <div className="fixed bottom-4 left-4 z-50 flex items-center md:left-1/2 md:-translate-x-1/2 gap-1 rounded-full border border-white/10 bg-coal/90 p-1.5 text-sm text-white backdrop-blur-md">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-50 flex items-center md:left-1/2 md:-translate-x-1/2 gap-1 rounded-full border border-white/10 bg-coal/90 p-1.5 text-sm text-white backdrop-blur-md">
       {/* Under 24rem (the narrowest phones) "Now:" goes, so the pill still leaves room for the corner character. */}
       <span aria-hidden="true" className="flex items-center gap-2 whitespace-nowrap px-3.5 py-2 max-[24rem]:px-2.5">
         <span className="size-[7px] rounded-full bg-lime" />
