@@ -273,6 +273,9 @@
   width: clamp(4.5rem, 8vw, 6.5rem);
   pointer-events: none;
 }
+.buddy-frame {
+  display: block;
+}
 .buddy-say {
   position: absolute;
   right: 70%;
@@ -571,7 +574,8 @@
   .t-pose-in {
     animation: t-pose-in 450ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
-  .buddy {
+  .buddy,
+  .buddy-frame svg {
     transition: translate 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .buddy.is-ducking {
@@ -597,9 +601,32 @@
    way. It stays down through the home hero (the buttons are there), and the bubble, which would cover
    a line of text, pops up with each new mood and then goes. After the motion block so it wins. */
 @media (max-width: 47.99rem) {
+  /* A round badge in line with the pill nav (same height, same bottom, same look), the character's head
+     and shoulders framed inside it. Peeking up from the screen edge broke with Safari 26's floating
+     toolbar: the page ends above it, so the cut-off body hung in mid-air. */
   .buddy {
-    width: 3.75rem;
-    right: 0.25rem;
+    width: 3.375rem;
+    right: 1rem;
+    bottom: 1rem;
+  }
+  .buddy-frame {
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-coal) 90%, transparent);
+  }
+  .buddy-frame svg {
+    /* Head about 60% of the badge, centred, shoulders cropped by its lower edge. */
+    width: 125%;
+    margin: -10% 0 0 -12.5%;
+  }
+  /* Changing pose, the character ducks inside its badge rather than the badge dropping away. */
+  .buddy.is-ducking {
+    translate: none;
+  }
+  .buddy.is-ducking .buddy-frame svg {
+    translate: 0 70%;
   }
   .buddy.is-away {
     /* its own height and a little more (the bubble sits above it): fully out of sight */
@@ -607,16 +634,9 @@
   }
   .buddy-say {
     animation: buddy-say-brief 3s both;
-    /* Just above the head, right-aligned over the character, so it reaches left as little as possible. */
+    /* Just above the badge, right-aligned over it, so it reaches left as little as possible. */
     right: 0;
-    bottom: 100%;
-  }
-}
-/* Only the narrowest phones (320px class): there a longer bubble ("road trip!") would reach 20px into the
-   pill, so it rises just above the pill's top (70px up). Measured: from 340px no bubble touches the pill. */
-@media (max-width: 21.24rem) {
-  .buddy-say {
-    bottom: 4.75rem;
+    bottom: calc(100% + 0.375rem);
   }
 }
 @keyframes buddy-say-brief {

@@ -95,6 +95,8 @@ export function CornerBuddy() {
       <p key={name} className="buddy-say">
         {pose.say}
       </p>
+      {/* On phones this is a round badge beside the pill nav; from md the character peeks up from the edge. */}
+      <span className="buddy-frame">
       <svg viewBox="0 0 120 112" className="block w-full overflow-visible">
         {pose.wave ? (
           <g className="buddy-wave">
@@ -105,6 +107,7 @@ export function CornerBuddy() {
         <path d="M16 116C16 92 34 82 60 82C86 82 104 92 104 116Z" fill={LIME} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
         <Head cx={60} cy={50} r={30} eyes={pose.eyes} mouth={pose.mouth} headphones={pose.headphones} />
       </svg>
+      </span>
     </div>
   );
 }
