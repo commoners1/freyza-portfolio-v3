@@ -293,13 +293,19 @@
 
 /* ---------- Opening loader and page curtain ---------- */
 
+:root {
+  --bar-bleed: 8rem;
+}
+
 .opener {
   display: none;
 }
 .is-opening .opener {
   display: block;
   position: fixed;
-  inset: 0;
+  /* Bleed under iOS Safari's floating toolbar (see .curtain). */
+  inset: 0 0 calc(-1 * var(--bar-bleed));
+  padding-bottom: var(--bar-bleed);
   z-index: 80;
   transition: translate 750ms cubic-bezier(0.76, 0, 0.24, 1);
   /* If script stalls, never trap the page behind it: gone by CAP_MS (opener.tsx) after first paint. */
@@ -362,7 +368,13 @@
 
 .curtain {
   position: fixed;
-  inset: 0;
+  /*
+   * iOS 26 Safari ends a fixed box's bottom: 0 above its floating, see-through
+   * toolbar, so the page showed below the curtain. Reach past it; the padding
+   * keeps the label centred in the visible area.
+   */
+  inset: 0 0 calc(-1 * var(--bar-bleed));
+  padding-bottom: var(--bar-bleed);
   z-index: 70;
   display: grid;
   place-items: center;
