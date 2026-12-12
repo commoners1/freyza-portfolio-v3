@@ -28,7 +28,8 @@ export function HomeMotion() {
       const alreadyShown =
         !underLoader && q<HTMLElement>("[data-intro]").some((el) => getComputedStyle(el).visibility === "visible");
       gsap.set("[data-intro]", { visibility: "visible" });
-      if (alreadyShown) return;
+      // A later page load in the visit: the CSS entrance is already playing (see `intro-css`).
+      if (alreadyShown || document.documentElement.classList.contains("intro-css")) return;
 
       // Split letters are inline blocks, which screen readers spell out ("F r e y z a"), and SplitText's
       // default aria-label on a plain span is ignored. So the letters are hidden from them and the word

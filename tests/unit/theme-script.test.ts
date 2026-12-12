@@ -22,7 +22,7 @@ describe("opening loader flag", () => {
 
   afterEach(() => {
     sessionStorage.clear();
-    document.documentElement.classList.remove("is-opening", "is-lite");
+    document.documentElement.classList.remove("is-opening", "is-lite", "intro-css");
   });
 
   it("covers the first page of a visit when motion is welcome", () => {
@@ -67,14 +67,29 @@ describe("opening loader flag", () => {
     });
   });
 
-  it("skips it later in the visit, and under reduced motion", () => {
+  it("skips it later in the visit, where the hero's entrance is CSS from the first paint (LCP)", () => {
     motion(true);
     sessionStorage.setItem("opened", "1");
     new Function(initScript)();
     expect(document.documentElement.classList.contains("is-opening")).toBe(false);
-    sessionStorage.clear();
+    expect(document.documentElement.classList.contains("intro-css")).toBe(true);
+  });
+
+  it("does neither under reduced motion, nor on a slow connection", () => {
     motion(false);
     new Function(initScript)();
     expect(document.documentElement.classList.contains("is-opening")).toBe(false);
+    expect(document.documentElement.classList.contains("intro-css")).toBe(false);
+    motion(true);
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { effectiveType: "3g" } });
+    new Function(initScript)();
+    expect(document.documentElement.classList.contains("intro-css")).toBe(false);
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined });
+  });
+
+  it("uses the loader, not intro-css, on the first page of a visit", () => {
+    motion(true);
+    new Function(initScript)();
+    expect(document.documentElement.classList.contains("intro-css")).toBe(false);
   });
 });

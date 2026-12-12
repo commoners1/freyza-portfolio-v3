@@ -410,9 +410,57 @@
      connection (is-lite, head script) the hero never waits at all. */
   /* While the opening loader covers the page the hero is drawn beneath it, not hidden, so the browser
      counts it as painted at once (LCP); the entrance is set up as the loader lifts. */
-  .js:not(.is-lite):not(.is-opening) [data-intro] {
+  .js:not(.is-lite):not(.is-opening):not(.intro-css) [data-intro] {
     visibility: hidden;
     animation: intro-fallback 0s 3.2s forwards;
+  }
+  /* A later page load in the visit (no loader): the entrance is CSS, so it starts with the first paint
+     and the hero counts as painted at once (LCP). Same order and feel as the script's entrance. */
+  .intro-css [data-intro="chars"] {
+    animation: intro-name 1s cubic-bezier(0.16, 1, 0.3, 1) 0.05s backwards;
+  }
+  /* The thread's front copy of the name: two copies fading on top of each other look patchy, and the
+     copy only matters once the thread is drawn, so it simply appears when the name has risen. */
+  .intro-css [data-thread-front][data-intro="chars"] {
+    animation: intro-after 0s 1.05s backwards;
+  }
+  .intro-css [data-intro="rise"] {
+    animation: intro-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s backwards;
+  }
+  .intro-css [data-intro="card"] {
+    animation: intro-card 1.1s cubic-bezier(0.87, 0, 0.13, 1) 0.2s backwards;
+  }
+  .intro-css [data-intro="pop"] {
+    animation: intro-pop 0.9s cubic-bezier(0.34, 1.9, 0.64, 1) 0.8s backwards;
+  }
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+/* Starts at 0.01, not 0: invisible to the eye, but Chrome counts the name as painted from the first
+   frame. From 0 it only counts once the animation has finished, which is what held LCP back. */
+@keyframes intro-name {
+  from {
+    opacity: 0.01;
+    transform: translateY(0.35em);
+  }
+}
+@keyframes intro-after {
+  from {
+    visibility: hidden;
+  }
+}
+@keyframes intro-card {
+  from {
+    clip-path: inset(100% 0 0 0 round 28px);
+  }
+}
+@keyframes intro-pop {
+  from {
+    transform: scale(0) rotate(-90deg);
   }
 }
 @keyframes intro-fallback {
