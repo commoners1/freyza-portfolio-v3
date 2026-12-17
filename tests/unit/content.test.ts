@@ -4,9 +4,9 @@ import { interests } from "@/content/interests";
 import { featuredProjects, getProject, projects, validateArchitecture } from "@/content/projects";
 
 describe("content", () => {
-  it("has ten case studies with unique slugs and complete sections, three of them featured", () => {
-    expect(projects).toHaveLength(10);
-    expect(new Set(projects.map((p) => p.slug)).size).toBe(10);
+  it("has eleven case studies with unique slugs and complete sections, three of them featured", () => {
+    expect(projects).toHaveLength(11);
+    expect(new Set(projects.map((p) => p.slug)).size).toBe(11);
     for (const p of projects) {
       expect(p.problem.length).toBeGreaterThan(40);
       expect(p.built.length).toBeGreaterThan(0);

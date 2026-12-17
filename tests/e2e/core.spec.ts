@@ -6,6 +6,7 @@ const CASES = [
   "/work/notch-erp",
   "/work/salesforce-middleware",
   "/work/arthorithm",
+  "/work/rumah-jajan-rara",
   "/work/notch-web-landing",
   "/work/freyku-ai",
   "/work/parliament-hr",
